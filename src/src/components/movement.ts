@@ -1,43 +1,78 @@
+import { create_pool_template } from "../pool_factory.ts";
 import { World } from "../world.ts";
 
 export enum MOVEMENT_TYPE {
     REGULAR,
-    DIRECTIONAL
+    DIRECTIONAL,
+    DASH,
+    BLINK
 }
-function create_directional_movement_template(){
+
+export type Movement = {
+    owner_id:number | null,
+    active_type: MOVEMENT_TYPE,
+    can_move: boolean,
+}
+
+export type Directional_Movement = {
+        owner_id:number | null,
+        target_id:number | null,
+        velocity: number,
+        turn_speed:number
+}
+
+export type Regular_Movement = {
+        owner_id:number | null,
+        vel_x:number,
+        vel_y:number,
+}
+
+function create_movement_template():Movement{
+    return {
+       owner_id:null,
+       active_type: MOVEMENT_TYPE.REGULAR,
+       can_move: true
+    }
+}
+
+function create_directional_movement_template():Directional_Movement{
     return {
         owner_id:null,
         target_id:null,
-        velocity:0
+        velocity:0,
+        turn_speed:10,
     }
 }
-function create_regular_movement_template(){
+function create_regular_movement_template():Regular_Movement{
     return {
-        owner_eid:null,
+        owner_id:null,
         vel_x:0,
         vel_y:0,
     }
 }
+const movement_template_obj:Movement = create_movement_template();
+const directional_movement_template_obj:Directional_Movement = create_directional_movement_template();
+const regular_movement_template_obj:Regular_Movement = create_regular_movement_template();
 
-const directional_movement_template_obj = create_directional_movement_template();
-const regular_movement_template_obj = create_regular_movement_template();
+export const movement_template = create_pool_template(movement_template_obj, "owner_id");
 
-export const directional_movement_template = {
-    id_field: Object.keys(directional_movement_template_obj)[0],
-    fields: Object.keys(directional_movement_template_obj)
-}
+export const directional_movement_template = create_pool_template(directional_movement_template_obj, "owner_id");
 
-export const regular_movement_template = {
-    id_field: Object.keys(regular_movement_template_obj)[0],
-    fields: Object.keys(regular_movement_template_obj)
+export const regular_movement_template = create_pool_template(regular_movement_template_obj, "owner_id");
+
+export function add_movement(owner_id:number, world:World, entity_data:any){
+    world.movement.nature.add({
+        ...create_movement_template(),
+        owner_id,
+    })
 }
 
 export function add_directional_movement(owner_id:number, world:World, entity_data:any){
     world.movement.directional.add({
         ...create_directional_movement_template(),
         owner_id,
-
-        velocity: entity_data.velocity ? entity_data.velocity : 0,
+        velocity: entity_data.velocity ?? 0,
+        turn_speed: entity_data.turn_speed ?? 10
     });
 }
 

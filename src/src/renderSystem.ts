@@ -1,5 +1,6 @@
-import { world_to_viewport } from "./camera.ts";
-import { canvas, clear_screen, draw_rect, draw_sprite } from "./render.ts";
+import { camera, world_to_viewport } from "./camera.ts";
+import { SPRITE_TYPE } from "./components/sprite.ts";
+import { canvas, clear_screen, create_sprite, draw_circle, draw_rect, draw_sprite } from "./render.ts";
 import { World } from "./world.ts";
 
 export function render_game(dt:number, world:World){
@@ -11,22 +12,78 @@ export function render_game(dt:number, world:World){
         "black"
     );
 
-    render_player(world)
+    //render_player(world)
+    render_sprites(world);
+}
+
+function render_sprites(world:World){
+    for(let i = 0; i < world.sprites.size; i++){
+        
+        const sprite_type = world.sprites.data.type[i];
+        if(sprite_type == null) continue;
+
+        const entity_id = world.sprites.data.owner_id[i];
+        if(entity_id == null) continue;
+
+        const t_index = world.transform.indexOf(entity_id);
+        if(t_index == -1) continue;
+        
+        const position = world_to_viewport({
+            x: world.transform.data.x[t_index],
+            y: world.transform.data.y[t_index]
+        });
+        switch(sprite_type){
+            case SPRITE_TYPE.SPRITE: {
+                const path = world.sprites.data.path[i];
+                const sprite = world.sprites.data.sprite[i];
+
+                if(path == null) break;
+                
+                draw_sprite(
+                    position,
+                    world.sprites.data.width[i] * camera.zoom,
+                    world.sprites.data.height[i] * camera.zoom,
+                    sprite ?? create_sprite(path)
+                );
+                break;
+            }
+            case SPRITE_TYPE.CIRCLE:{
+                const radius = world.sprites.data.radius[i];
+                const color = world.sprites.data.color[i] ?? "white";
+                if(radius == null || radius <= 0) break;
+
+                console.log("Rendering circle");
+                console.log("Circle:", {
+                    radius,
+                    color,
+                    ...position
+                })
+
+                draw_circle(position,radius,color);
+                break;
+            }
+        }
+    }
 }
 
 function render_player(world:World){
     const player_id = world.player.eid;
     const index = world.transform.indexOf(player_id);
+    if(index == -1){
+        console.error("Player not found!");
+        return;
+    }
 
     const position = world_to_viewport({
         x: world.transform.data.x[index],
         y: world.transform.data.y[index]
     });
     //console.log("player position:",player_x,player_y)
+    
     draw_sprite(
         position,
-        world.player.sprite_width,
-        world.player.sprite_height,
-        world.player.sprite_path
+        world.player.sprite_width * camera.zoom ,
+        world.player.sprite_height * camera.zoom,
+        world.player.sprite
     );
 }

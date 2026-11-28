@@ -1,6 +1,15 @@
+import { create_pool_template, PoolTemplate } from "../pool_factory.ts";
 import { World } from "../world.ts";
 
-function create_control_template() {
+export type Control = {
+    owner_id: number | null;
+    up:boolean;
+    down:boolean;
+    left:boolean;
+    right:boolean;
+}
+
+function create_control_template():Control{
     return {
         owner_id: null,
         up: false,
@@ -10,12 +19,9 @@ function create_control_template() {
     }
 }
 
-const control_template_obj = create_control_template();
+const control_template_obj:Control = create_control_template();
 
-export const control_template = {
-    id_field: Object.keys(control_template_obj)[0],
-    fields: Object.keys(control_template_obj)
-}
+export const control_template = create_pool_template(control_template_obj,"owner_id");
 
 export function add_control(owner_id:number, world:World){
     world.control.add({

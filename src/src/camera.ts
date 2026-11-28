@@ -5,12 +5,12 @@ type Camera = {
     zoom:number;
 }
 
-const camera: Camera = {
+export const camera: Camera = {
     pos:{
         x:0,
         y:0
     },
-    zoom:5
+    zoom:1
 }
 
 export function world_to_viewport(world:World_VEC2D):Viewport_VEC2D{

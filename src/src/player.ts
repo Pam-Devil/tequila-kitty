@@ -4,6 +4,7 @@ import { add_hitbox, LAYER } from "./components/hitbox.ts";
 import { add_directional_movement } from "./components/movement.ts";
 import { add_sprite, SPRITE_TYPE } from "./components/sprite.ts";
 import { add_transform } from "./components/transform.ts";
+import { create_sprite } from "./render.ts";
 import { World } from "./world.ts";
 
 export const player_data = {
@@ -17,6 +18,7 @@ export const player_data = {
     graze_hitbox_id: null,
     x: 0,
     y: 0,
+    rotation:0,
     hitbox_radius: 20,
     sprite_type: SPRITE_TYPE.SPRITE,
     sprite_width: 128 * 0.8,
@@ -62,7 +64,8 @@ export function create_player(world:World){
 
     return {
         ...player_template,
-        ...player_data
+        ...player_data,
+        sprite: create_sprite(player_data.sprite_path)
     }
 
 }

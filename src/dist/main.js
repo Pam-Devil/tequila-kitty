@@ -1,39 +1,3 @@
-// src/src/input.ts
-function init_input() {
-  const input = {
-    mouse: {
-      x: 0,
-      y: 0
-    }
-  };
-  window.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-  });
-  window.addEventListener("pointermove", (e) => {
-    input.mouse.x = e.clientX;
-    input.mouse.y = e.clientY;
-  });
-  window.addEventListener("pointerdown", (e) => {
-    console.log(`X:${e.clientX}, Y:${e.clientY}`);
-    if (e.button === 0) {
-      console.log("Left click");
-    }
-    if (e.button === 2) {
-      console.log("Right click");
-    }
-  });
-  return input;
-}
-
-// src/src/main_menu.ts
-function init_main_menu(app) {
-  const play_button = document.getElementById("play-button");
-  console.log(play_button);
-  play_button?.addEventListener("click", () => {
-    change_state(1 /* LOADING */, app);
-  });
-}
-
 // src/src/render.ts
 var canvas;
 var ctx;
@@ -47,15 +11,22 @@ function draw_rect(vec, width, height, color) {
   ctx.fillStyle = color;
   ctx.fillRect(vec.x, vec.y, width, height);
 }
+function draw_circle(vec, radius, color) {
+  if (ctx == null)
+    throw new Error("[render:draw_circle]:Error: ctx is null");
+  ctx.beginPath();
+  ctx.arc(vec.x, vec.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+}
 function create_sprite(sprite_path) {
   const sprite = new Image;
   sprite.src = sprite_path;
   return sprite;
 }
-function draw_sprite(vec, width, height, sprite_path) {
+function draw_sprite(vec, width, height, sprite) {
   if (ctx == null)
     throw new Error("[render:draw_sprite]:Error: ctx is null");
-  let sprite = create_sprite(sprite_path);
   ctx.drawImage(sprite, vec.x, vec.y, width, height);
 }
 function init_canvas() {
@@ -91,7 +62,7 @@ var camera = {
     x: 0,
     y: 0
   },
-  zoom: 5
+  zoom: 1
 };
 function world_to_viewport(world) {
   if (GAME_HEIGHT == undefined || GAME_WIDTH === undefined) {
@@ -104,21 +75,319 @@ function world_to_viewport(world) {
     y: Vy
   };
 }
+function viewport_to_world(world) {
+  if (GAME_HEIGHT == undefined || GAME_WIDTH === undefined) {
+    throw new Error("[camera:get_viewport_pos]:Error Invalid drawing rect");
+  }
+  const Wx = (world.x - GAME_WIDTH / 2) / camera.zoom + camera.pos.x;
+  const Wy = (world.y - GAME_HEIGHT / 2) / camera.zoom + camera.pos.y;
+  return {
+    x: Wx,
+    y: Wy
+  };
+}
+
+// src/src/pool_factory.ts
+function create_pool_template(template, id_field) {
+  const fields = Object.keys(template);
+  return {
+    fields,
+    id_field
+  };
+}
+function create_pool(fields, idField) {
+  if (!fields.includes(idField)) {
+    throw new Error(`[pool_factory:create_pool]:Missing ID field: ${String(idField)}`);
+  }
+  const data = Object.fromEntries(fields.map((field) => [field, []]));
+  const indexByID = new Map;
+  return {
+    data,
+    indexByID,
+    next_id: 0,
+    add(obj) {
+      const id = obj[idField];
+      if (indexByID.has(id)) {
+        throw new Error(`[pool_factory:add]:Duplicate ID: ${id}`);
+      }
+      const index = data[idField].length;
+      for (const field of fields) {
+        if (!(field in obj)) {
+          throw new Error(`[pool_factory:add]:Missing field: ${String(field)}`);
+        }
+        data[field][index] = obj[field];
+      }
+      indexByID.set(id, index);
+      return index;
+    },
+    remove(eid) {
+      const index = indexByID.get(eid);
+      if (index === undefined)
+        return false;
+      const last = data[idField].length - 1;
+      const lastId = data[idField][last];
+      for (const field of fields) {
+        data[field][index] = data[field][last];
+        data[field].pop();
+      }
+      indexByID.delete(eid);
+      if (index !== last) {
+        indexByID.set(lastId, index);
+      }
+      return true;
+    },
+    has(eid) {
+      return indexByID.has(eid);
+    },
+    indexOf(eid) {
+      return indexByID.get(eid) ?? -1;
+    },
+    clear() {
+      for (const field of fields) {
+        data[field].length = 0;
+      }
+      indexByID.clear();
+    },
+    get(eid) {
+      const index = indexByID.get(eid);
+      if (index === undefined)
+        return null;
+      const obj = {};
+      for (const field of fields) {
+        obj[field] = data[field][index];
+      }
+      return obj;
+    },
+    create_id() {
+      return this.next_id++;
+    },
+    get size() {
+      return data[idField].length;
+    }
+  };
+}
+
+// src/src/components/entities.ts
+function create_entity_template() {
+  return {
+    eid: null,
+    active: true,
+    type: null
+  };
+}
+var entity_template_obj = create_entity_template();
+var entity_template = create_pool_template(entity_template_obj, "eid");
+
+// src/src/components/lifetime.ts
+function create_lifetime_template() {
+  return {
+    owner_id: null,
+    remaining: 1
+  };
+}
+var transform_template_obj = create_lifetime_template();
+var lifetime_template = create_pool_template(transform_template_obj, "owner_id");
+function add_lifetime(owner_id, world, entity_data) {
+  world.lifetime.add({
+    ...create_lifetime_template(),
+    owner_id,
+    remaining: entity_data.lifetime ?? 0
+  });
+}
+
+// src/src/components/sprite.ts
+function create_sprite_template() {
+  return {
+    owner_id: null,
+    active: true,
+    type: null,
+    x: 0,
+    y: 0,
+    radius: 0,
+    width: 0,
+    height: 0,
+    path: null,
+    color: null,
+    sprite: null
+  };
+}
+var sprite_template_obj = create_sprite_template();
+var sprite_template = create_pool_template(sprite_template_obj, "owner_id");
+function add_sprite(owner_id, world, entity_data) {
+  world.sprites.add({
+    ...create_sprite_template(),
+    owner_id,
+    type: entity_data.sprite_type ?? 2 /* CIRCLE */,
+    radius: entity_data.sprite_radius ?? 5,
+    width: entity_data.sprite_width ?? 0,
+    height: entity_data.sprite_height ?? 0,
+    x: entity_data.x ?? 0,
+    y: entity_data.y ?? 0,
+    path: entity_data.sprite_path ?? null,
+    color: entity_data.sprite_color ?? null
+  });
+}
+
+// src/src/components/transform.ts
+function create_transform_template() {
+  return {
+    owner_id: null,
+    x: 0,
+    y: 0,
+    rotation: 0
+  };
+}
+var transform_template_obj2 = create_transform_template();
+var transform_template = create_pool_template(transform_template_obj2, "owner_id");
+function add_transform(owner_id, world, entity_data) {
+  world.transform.add({
+    ...create_transform_template(),
+    owner_id,
+    x: entity_data.x ?? 0,
+    y: entity_data.y ?? 0,
+    rotation: entity_data.rotation ?? 0
+  });
+}
+
+// src/src/click_pointer.ts
+var attack_click_pointer = {
+  type: 128 /* VISUAL_ENTITY */,
+  radius: 10,
+  x: 0,
+  y: 0,
+  sprite_type: 2 /* CIRCLE */,
+  sprite_color: "red",
+  lifetime: 2
+};
+var move_click_pointer = {
+  type: 128 /* VISUAL_ENTITY */,
+  radius: 10,
+  x: 0,
+  y: 0,
+  sprite_type: 2 /* CIRCLE */,
+  sprite_color: "blue",
+  lifetime: 2
+};
+function spawn_click_pointer(click_pointer_data, world) {
+  const entity_pool = world.entities;
+  const entity_id = entity_pool.create_id();
+  const entity_template = {
+    ...create_entity_template(),
+    eid: entity_id,
+    active: true,
+    type: click_pointer_data.type
+  };
+  entity_pool.add({
+    ...entity_template
+  });
+  add_transform(entity_id, world, click_pointer_data);
+  add_sprite(entity_id, world, click_pointer_data);
+  add_lifetime(entity_id, world, click_pointer_data);
+}
+
+// src/src/input.ts
+function init_input(app) {
+  const input = {
+    mouse: {
+      x: 0,
+      y: 0
+    }
+  };
+  window.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+  });
+  window.addEventListener("pointermove", (e) => {
+    input.mouse.x = e.clientX;
+    input.mouse.y = e.clientY;
+  });
+  window.addEventListener("pointerdown", (e) => {
+    console.log(`X:${e.clientX}, Y:${e.clientY}`);
+    const rect = canvas.getBoundingClientRect();
+    const viewport_pos = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+    const world_pos = viewport_to_world(viewport_pos);
+    if (e.button === 0) {
+      console.log("Left click");
+      if (app.world) {
+        console.log("Spawning click!");
+        spawn_click_pointer({
+          ...attack_click_pointer,
+          ...world_pos
+        }, app.world);
+      }
+    }
+    if (e.button === 2) {
+      console.log("Right click");
+      if (app.world) {
+        console.log("Spawning click!");
+        const world_pos = viewport_to_world(viewport_pos);
+        spawn_click_pointer({
+          ...move_click_pointer,
+          ...world_pos
+        }, app.world);
+      }
+    }
+  });
+  return input;
+}
+
+// src/src/main_menu.ts
+function init_main_menu(app) {
+  const play_button = document.getElementById("play-button");
+  console.log(play_button);
+  play_button?.addEventListener("click", () => {
+    change_state(1 /* LOADING */, app);
+  });
+}
 
 // src/src/renderSystem.ts
 function render_game(dt, world) {
   clear_screen();
   draw_rect({ x: 0, y: 0 }, canvas.width, canvas.height, "black");
-  render_player(world);
+  render_sprites(world);
 }
-function render_player(world) {
-  const player_id = world.player.eid;
-  const index = world.transform.indexOf(player_id);
-  const position = world_to_viewport({
-    x: world.transform.data.x[index],
-    y: world.transform.data.y[index]
-  });
-  draw_sprite(position, world.player.sprite_width, world.player.sprite_height, world.player.sprite_path);
+function render_sprites(world) {
+  for (let i = 0;i < world.sprites.size; i++) {
+    const sprite_type = world.sprites.data.type[i];
+    if (sprite_type == null)
+      continue;
+    const entity_id = world.sprites.data.owner_id[i];
+    if (entity_id == null)
+      continue;
+    const t_index = world.transform.indexOf(entity_id);
+    if (t_index == -1)
+      continue;
+    const position = world_to_viewport({
+      x: world.transform.data.x[t_index],
+      y: world.transform.data.y[t_index]
+    });
+    switch (sprite_type) {
+      case 0 /* SPRITE */: {
+        const path = world.sprites.data.path[i];
+        const sprite = world.sprites.data.sprite[i];
+        if (path == null)
+          break;
+        draw_sprite(position, world.sprites.data.width[i] * camera.zoom, world.sprites.data.height[i] * camera.zoom, sprite ?? create_sprite(path));
+        break;
+      }
+      case 2 /* CIRCLE */: {
+        const radius = world.sprites.data.radius[i];
+        const color = world.sprites.data.color[i] ?? "white";
+        if (radius == null || radius <= 0)
+          break;
+        console.log("Rendering circle");
+        console.log("Circle:", {
+          radius,
+          color,
+          ...position
+        });
+        draw_circle(position, radius, color);
+        break;
+      }
+    }
+  }
 }
 
 // src/src/components/control.ts
@@ -132,30 +401,13 @@ function create_control_template() {
   };
 }
 var control_template_obj = create_control_template();
-var control_template = {
-  id_field: Object.keys(control_template_obj)[0],
-  fields: Object.keys(control_template_obj)
-};
+var control_template = create_pool_template(control_template_obj, "owner_id");
 function add_control(owner_id, world) {
   world.control.add({
     ...create_control_template(),
     owner_id
   });
 }
-
-// src/src/components/entities.ts
-function create_entity_template() {
-  return {
-    eid: null,
-    active: true,
-    type: null
-  };
-}
-var entity_template_obj = create_entity_template();
-var entity_template = {
-  id_field: Object.keys(entity_template_obj)[0],
-  fields: Object.keys(entity_template_obj)
-};
 
 // src/src/components/hitbox.ts
 function create_hitbox_template() {
@@ -173,15 +425,14 @@ function create_hitbox_template() {
     check_nearby: false
   };
 }
+var indexByOwner = new Map;
 var hitbox_template_obj = create_hitbox_template();
-var hitbox_template = {
-  id_field: Object.keys(hitbox_template_obj)[0],
-  fields: Object.keys(hitbox_template_obj)
-};
+var hitbox_template = create_pool_template(hitbox_template_obj, "hitbox_id");
 function add_hitbox(owner_id, world, entity_data) {
+  const hitbox_id = world.hitbox.create_id();
   world.hitbox.add({
     ...create_hitbox_template(),
-    hitbox: world.hitbox.create_id(),
+    hitbox_id,
     owner_id,
     owner_type: entity_data.owner_type ?? null,
     layer: entity_data.layer ?? 32 /* WALL */,
@@ -193,94 +444,48 @@ function add_hitbox(owner_id, world, entity_data) {
     canvas_bounded: entity_data.canvas_bounded ?? true,
     check_nearby: entity_data.check_nearby ?? false
   });
+  const hitbox_index = world.hitbox.indexOf(hitbox_id);
+  indexByOwner.set(owner_id, hitbox_index);
 }
 function create_collision_grid() {
   return {};
 }
 
 // src/src/components/movement.ts
+function create_movement_template() {
+  return {
+    owner_id: null,
+    active_type: 0 /* REGULAR */,
+    can_move: true
+  };
+}
 function create_directional_movement_template() {
   return {
     owner_id: null,
     target_id: null,
-    velocity: 0
+    velocity: 0,
+    turn_speed: 10
   };
 }
 function create_regular_movement_template() {
   return {
-    owner_eid: null,
+    owner_id: null,
     vel_x: 0,
     vel_y: 0
   };
 }
+var movement_template_obj = create_movement_template();
 var directional_movement_template_obj = create_directional_movement_template();
 var regular_movement_template_obj = create_regular_movement_template();
-var directional_movement_template = {
-  id_field: Object.keys(directional_movement_template_obj)[0],
-  fields: Object.keys(directional_movement_template_obj)
-};
-var regular_movement_template = {
-  id_field: Object.keys(regular_movement_template_obj)[0],
-  fields: Object.keys(regular_movement_template_obj)
-};
+var movement_template = create_pool_template(movement_template_obj, "owner_id");
+var directional_movement_template = create_pool_template(directional_movement_template_obj, "owner_id");
+var regular_movement_template = create_pool_template(regular_movement_template_obj, "owner_id");
 function add_directional_movement(owner_id, world, entity_data) {
   world.movement.directional.add({
     ...create_directional_movement_template(),
     owner_id,
-    velocity: entity_data.velocity ? entity_data.velocity : 0
-  });
-}
-
-// src/src/components/sprite.ts
-function create_sprite_template() {
-  return {
-    owner_id: null,
-    active: true,
-    type: null,
-    x: 0,
-    y: 0,
-    radius: 0,
-    width: 0,
-    height: 0
-  };
-}
-var sprite_template_obj = create_sprite_template();
-var sprite_template = {
-  id_field: Object.keys(sprite_template_obj)[0],
-  fields: Object.keys(sprite_template_obj)
-};
-function add_sprite(owner_id, world, entity_data) {
-  world.sprites.add({
-    ...create_sprite_template(),
-    owner_id,
-    type: entity_data.sprite_type ?? 2 /* CIRCLE */,
-    radius: entity_data.sprite_radius ?? 5,
-    width: entity_data.sprite_width ?? 0,
-    height: entity_data.sprite_height ?? 0,
-    x: entity_data.x ?? 0,
-    y: entity_data.y ?? 0
-  });
-}
-
-// src/src/components/transform.ts
-function create_transform_template() {
-  return {
-    owner_id: null,
-    x: 0,
-    y: 0
-  };
-}
-var transform_template_obj = create_transform_template();
-var transform_template = {
-  id_field: Object.keys(transform_template_obj)[0],
-  fields: Object.keys(transform_template_obj)
-};
-function add_transform(owner_id, world, entity_data) {
-  world.transform.add({
-    ...create_transform_template(),
-    owner_id,
-    x: entity_data.x ?? 0,
-    y: entity_data.y ?? 0
+    velocity: entity_data.velocity ?? 0,
+    turn_speed: entity_data.turn_speed ?? 10
   });
 }
 
@@ -296,6 +501,7 @@ var player_data = {
   graze_hitbox_id: null,
   x: 0,
   y: 0,
+  rotation: 0,
   hitbox_radius: 20,
   sprite_type: 0 /* SPRITE */,
   sprite_width: 128 * 0.8,
@@ -325,80 +531,8 @@ function create_player(world) {
   add_sprite(player_id, world, player_data);
   return {
     ...player_template,
-    ...player_data
-  };
-}
-
-// src/src/pool_factory.ts
-function create_pool(fields, idField) {
-  if (!fields.includes(idField)) {
-    throw new Error(`[pool_factory:create_pool]:Missing ID field: ${idField}`);
-  }
-  const data = Object.fromEntries(fields.map((field) => [field, []]));
-  const indexByID = new Map;
-  return {
-    data,
-    indexByID,
-    next_id: 0,
-    add(obj) {
-      const id = obj[idField];
-      if (indexByID.has(id)) {
-        throw new Error(`[pool_factory:add]:Duplicate ID: ${id}`);
-      }
-      const index = data[idField].length;
-      for (const field of fields) {
-        if (!(field in obj)) {
-          throw new Error(`[pool_factory:add]:Missing field: ${field}`);
-        }
-        data[field][index] = obj[field];
-      }
-      indexByID.set(id, index);
-      return index;
-    },
-    remove(eid) {
-      const index = indexByID.get(eid);
-      if (index === undefined)
-        return false;
-      const last = data[idField].length - 1;
-      const lastId = data[idField][last];
-      for (const field of fields) {
-        data[field][index] = data[field][last];
-        data[field].pop();
-      }
-      indexByID.delete(eid);
-      if (index !== last) {
-        indexByID.set(lastId, index);
-      }
-      return true;
-    },
-    has(eid) {
-      return indexByID.has(eid);
-    },
-    indexOf(eid) {
-      return indexByID.get(eid);
-    },
-    clear() {
-      for (const field of fields) {
-        data[field].length = 0;
-      }
-      indexByID.clear();
-    },
-    get(eid) {
-      const index = indexByID.get(eid);
-      if (index === undefined)
-        return null;
-      const obj = {};
-      for (const field of fields) {
-        obj[field] = data[field][index];
-      }
-      return obj;
-    },
-    create_id() {
-      return this.next_id++;
-    },
-    get size() {
-      return data[idField].length;
-    }
+    ...player_data,
+    sprite: create_sprite(player_data.sprite_path)
   };
 }
 
@@ -408,9 +542,11 @@ function init_world(config) {
     entities: create_pool(entity_template.fields, entity_template.id_field),
     transform: create_pool(transform_template.fields, transform_template.id_field),
     movement: {
+      nature: create_pool(movement_template.fields, movement_template.id_field),
       directional: create_pool(directional_movement_template.fields, directional_movement_template.id_field),
       regular: create_pool(regular_movement_template.fields, regular_movement_template.id_field)
     },
+    lifetime: create_pool(lifetime_template.fields, lifetime_template.id_field),
     control: create_pool(control_template.fields, control_template.id_field),
     sprites: create_pool(sprite_template.fields, sprite_template.id_field),
     hitbox: create_pool(hitbox_template.fields, hitbox_template.id_field),
@@ -473,7 +609,6 @@ var app_states = {
       return;
     },
     update(app, dt) {
-      console.log("Game is running");
       render_game(dt, app.world);
       return;
     }
@@ -485,10 +620,10 @@ function init_app(default_config) {
     running: true,
     state: 0 /* MAIN_MENU */,
     next_state: null,
-    input: init_input(),
+    input: null,
     world: null
   };
-  init_canvas();
+  app.input = init_input(app), init_canvas();
   init_main_menu(app);
   return app;
 }

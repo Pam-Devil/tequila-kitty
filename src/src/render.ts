@@ -1,3 +1,5 @@
+import { Sprite } from "./components/sprite";
+
 export let canvas:HTMLCanvasElement;
 export let ctx:CanvasRenderingContext2D | null;
 
@@ -32,6 +34,9 @@ export function draw_circle(vec:Viewport_VEC2D, radius:number, color:Color) {
     ctx.beginPath();
 
     ctx.arc(vec.x, vec.y, radius, 0, Math.PI * 2);
+    
+    ctx.fillStyle = color;
+    ctx.fill();
 }
 
 type Sprite_Path = string;
@@ -42,9 +47,8 @@ export function create_sprite(sprite_path:Sprite_Path) {
     return sprite;
 }    
 
-export function draw_sprite(vec:Viewport_VEC2D, width:number, height:number, sprite_path:Sprite_Path) {
+export function draw_sprite(vec:Viewport_VEC2D, width:number, height:number,sprite:HTMLImageElement) {
     if(ctx == null) throw new Error("[render:draw_sprite]:Error: ctx is null");
-    let sprite = create_sprite(sprite_path);
     ctx.drawImage(sprite, vec.x, vec.y, width, height);
 }
 

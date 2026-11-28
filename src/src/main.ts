@@ -63,8 +63,7 @@ const app_states: Record<APP_STATES, AppStateHandler> = {
             return;
         },
         update(app:App, dt:number){
-            
-            console.log("Game is running");
+            //console.log("Game is running");
             render_game(dt,app.world!);
             return;
         }
@@ -78,7 +77,7 @@ export type App = {
     next_state:APP_STATES | null;
 
     //renderer: Renderer;
-    input: InputSystem;
+    input: InputSystem | null;
     //event_bus: EventBus;
     //clock: Clock;
 
@@ -90,9 +89,11 @@ function init_app(default_config: any): App{
         running: true,
         state: APP_STATES.MAIN_MENU,
         next_state:null,
-        input: init_input(),
+        input: null,
         world:null
     }
+
+    app.input = init_input(app),
 
     init_canvas();
     init_main_menu(app);
