@@ -1,0 +1,66 @@
+* {
+    box-sizing: border-box;
+}
+
+html, body{
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    padding-block:  2rem;
+    padding-inline: 10rem;
+}
+
+main {
+    width: 100%;
+    height: 100%;
+
+    position: relative;
+    
+    background-color: cadetblue;
+}
+
+main-menu {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    position: absolute;
+    z-index: 1;
+
+    background-color: crimson;
+
+    body[app-state="MAIN_MENU"] & {
+        visibility: visible;
+    }
+
+    body:not([app-state="MAIN_MENU"]) & {
+        visibility: hidden;
+    }
+}
+
+game-area {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    position: absolute;
+    z-index: 0;
+    
+    background-color: rgb(132, 73, 199);
+
+    body[app-state="IN_GAME"] & {
+        visibility: visible;
+    }
+    body:not([app-state="IN_GAME"]) & {
+        visibility: hidden;
+    }
+}
+
