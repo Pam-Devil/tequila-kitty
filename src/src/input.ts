@@ -8,9 +8,31 @@ type Viewport_val = number;
 type World_val = number;
 
 
+type ActionState = {
+    down:boolean;
+    pressed:boolean;
+    released:boolean;
+}
+
+type InputBinding = {
+    control:string[];
+    action:string;
+}
+
+type InputContext = {
+    priority:number;
+    active:boolean;
+    bindings:InputBinding[];
+}
 
 export type InputSystem = {
-    mouse:Viewport_VEC2D
+    keys: Set<String>;
+
+    actions: Record<string, ActionState>;
+
+    contexts: Record<string, InputContext>;
+
+    mouse:Viewport_VEC2D;
 }
 
 
@@ -21,10 +43,44 @@ export type InputSystem = {
 
 export function init_input(app:App) {
     const input: InputSystem = {
-        mouse: {
-            x: 0,
-            y: 0
-        }
+        keys: new Set(),
+
+        contexts:{
+            GAMEPLAY:{
+                priority:0,
+                active:true,
+                bindings:[
+                    {control:["KeyW"], action:"MOVE_UP"},
+                    {control:["Mouse0"], action:"ATTACK_MOVE"},
+                    {control:["Mouse1"], action:"MOVE_TO"},
+                    {control:["KeyA"], action:"TOGGLE_ATTACK_INDICATOR"},
+                    {control:["KeyI"], action:"OPEN_INVENTORY"},
+                ]
+            },
+            INVENTORY:{
+                priority:10,
+                active:false,
+                bindings:[
+                    {control:["Mouse0"], action:"SELECT_ITEM"},
+                    {control:["KeyI"], action:"CLOSE_INVENTORY"},
+                ]
+            }
+        },
+        
+        actions:{
+            MOVE_UP:      { down: false, pressed: false, released: false },
+            MOVE_DOWN:    { down: false, pressed: false, released: false },
+            MOVE_LEFT:    { down: false, pressed: false, released: false },
+            MOVE_RIGHT:   { down: false, pressed: false, released: false },
+            MOVE_TO:   { down: false, pressed: false, released: false },
+            ATTACK_MOVE:  { down: false, pressed: false, released: false },
+            TOGGLE_ATTACK_INDICATOR:   { down: false, pressed: false, released: false },
+            OPEN_INVENTORY:   { down: false, pressed: false, released: false },
+            CLOSE_INVENTORY:   { down: false, pressed: false, released: false },
+            SELECT_ITEM:   { down: false, pressed: false, released: false },
+        },
+
+        mouse: { x: 0, y: 0 }
     }
     window.addEventListener("contextmenu", (event: MouseEvent) => {
         event.preventDefault();
@@ -38,8 +94,9 @@ export function init_input(app:App) {
         let attack_move_indicator_id:number | null = null;
     window.addEventListener("keydown", (e) => {
 
+        if(!e.repeat) input.keys.add(e.code);
 
-        if (e.code === "KeyA") {
+/*         if (e.code === "KeyA") {
             console.log("AttackMove");
             toggle_attack_move = !toggle_attack_move;
 
@@ -54,11 +111,17 @@ export function init_input(app:App) {
                     app.world.entities.data.active[i] = false;
                 }
             }
-        }
-    })
+        } */
+    });
+    window.addEventListener("keyup", (e) => {
+        input.keys.delete(e.code);
+    });
 
     window.addEventListener("pointerdown", (e: PointerEvent) => {
         console.log(`X:${e.clientX}, Y:${e.clientY}`);
+        
+        input.keys.add(`Mouse${e.button}`);
+        
         const rect = canvas.getBoundingClientRect();
         const viewport_pos = {
             x: e.clientX - rect.left,
@@ -100,5 +163,50 @@ export function init_input(app:App) {
         }
     });
 
+    window.addEventListener("pointerup", (e:PointerEvent)=>{
+        input.keys.delete(`Mouse${e.button}`);
+    })
+
     return input;
+}
+
+export function update_input(input: InputSystem) {
+
+    for (const action_name in input.actions) {
+        const action = input.actions[action_name];
+        const previous_down = action.down;
+
+        let down = false;
+        let highest_priority = -1000;
+
+        for (const context_name in input.contexts) {
+            const context = input.contexts[context_name];
+
+            if (!context.active) continue;
+
+            for (let i = 0; i < context.bindings.length; i++) {
+                const binding = context.bindings[i];
+
+                if (binding.action !== action_name) continue;
+
+                if (context.priority < highest_priority) continue;
+
+                if (context.priority > highest_priority) {
+                    highest_priority = context.priority;
+                    down = false;
+                }
+
+                for (let k = 0; k < binding.control.length; k++) {
+                    if (input.keys.has(binding.control[k])) {
+                        down = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        action.down = down;
+        action.pressed = down && !previous_down;
+        action.released = !down && previous_down;
+    }
 }
