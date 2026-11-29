@@ -1,15 +1,15 @@
-import { add_control } from "./components/control.ts";
-import { create_entity_template, entity_template, ENTITY_TYPE } from "./components/entities.ts";
-import { add_hitbox, LAYER } from "./components/hitbox.ts";
-import { add_directional_movement } from "./components/movement.ts";
-import { add_sprite, SPRITE_TYPE } from "./components/sprite.ts";
-import { add_transform } from "./components/transform.ts";
-import { create_sprite } from "./render.ts";
-import { World } from "./world.ts";
+import { add_control } from "../components/control.ts";
+import { create_entity_template, entity_template, ENTITY_TYPE } from "../components/entities.ts";
+import { add_hitbox, LAYER } from "../components/hitbox.ts";
+import { add_directional_movement, add_movement, change_movement, MOVEMENT_TYPE } from "../components/movement.ts";
+import { add_sprite, SPRITE_TYPE } from "../components/sprite.ts";
+import { add_transform } from "../components/transform.ts";
+import { create_sprite } from "../render.ts";
+import { World } from "../world.ts";
 
 export const player_data = {
     type: ENTITY_TYPE.PLAYER,
-    velocity: 20,
+    velocity: 200,
     layer: LAYER.PLAYER,
     mask: LAYER.ENEMY | LAYER.ENEMY_BULLET | LAYER.WALL | LAYER.PICKUP,
     radius: 10,
@@ -18,7 +18,8 @@ export const player_data = {
     graze_hitbox_id: null,
     x: 0,
     y: 0,
-    rotation:0,
+    rotation: -Math.PI / 2,
+    turn_speed: 50,
     hitbox_radius: 20,
     sprite_type: SPRITE_TYPE.SPRITE,
     sprite_width: 128 * 0.8,
@@ -53,7 +54,10 @@ export function create_player(world:World){
 
     add_control(player_id, world);
     add_transform(player_id, world, player_data);
+
+    add_movement(player_id,world, player_data);
     add_directional_movement(player_id, world, player_data);
+    change_movement(player_id,world, MOVEMENT_TYPE.DIRECTIONAL);
     add_hitbox(player_id, world, {
         ...player_data,
         x: player_data.x - player_data.sprite_width / 2,
@@ -67,5 +71,4 @@ export function create_player(world:World){
         ...player_data,
         sprite: create_sprite(player_data.sprite_path)
     }
-
 }

@@ -14,18 +14,12 @@ function process_directional_movement(owner_id: number, world: World, dt: number
     const directional = world.movement.directional
     const transform = world.transform
 
-    const i = directional.indexOf(owner_id);
     if (owner_id == null) return;
+    const i = directional.indexOf(owner_id);
     if (owner_id == -1) return;
-
-    const target_id = directional.data.target_id[i];
-    if (target_id == null) return;
 
     const owner_t_id = transform.indexOf(owner_id);
     if (owner_t_id === -1) return;
-
-    const target_t_id = transform.indexOf(target_id);
-    if (target_t_id === -1) return;
 
     const owner_x = transform.data.x[owner_t_id];
     const owner_y = transform.data.y[owner_t_id];
@@ -33,13 +27,24 @@ function process_directional_movement(owner_id: number, world: World, dt: number
     const owner_vel = directional.data.velocity[i];
     const owner_turn_speed = directional.data.turn_speed[i];
 
-    const target_x = transform.data.x[target_t_id];
-    const target_y = transform.data.y[target_t_id];
+    const target_x = directional.data.target_x[i];
+    const target_y = directional.data.target_y[i];
+
+    //const target_x = transform.data.x[target_t_id];
+    //const target_y = transform.data.y[target_t_id];
 
     const dx = target_x - owner_x;
     const dy = target_y - owner_y;
 
     if (dx === 0 && dy === 0) return;
+
+    const distance_sq = dx * dx + dy * dy;
+
+    const arrival_distance = 5;
+
+    if (distance_sq <= arrival_distance * arrival_distance) {
+        return;
+    } 
 
     const dir_x = Math.cos(owner_rot);
     const dir_y = Math.sin(owner_rot);
@@ -59,13 +64,16 @@ function process_directional_movement(owner_id: number, world: World, dt: number
     const new_rotation = owner_rot + rotation;
 
     transform.data.rotation[owner_t_id] = new_rotation;
+    const distance = Math.sqrt(distance_sq);
 
     if (Math.abs(angle_diff) <= max_rot) {
         const move_x = Math.cos(new_rotation);
         const move_y = Math.sin(new_rotation);
 
-        transform.data.x[owner_t_id] += move_x * owner_vel * dt;
-        transform.data.y[owner_t_id] += move_y * owner_vel * dt;
+        const step = Math.min(owner_vel * dt, distance);
+
+        transform.data.x[owner_t_id] += move_x * step;
+        transform.data.y[owner_t_id] += move_y * step;
     }
 }
 
@@ -75,20 +83,29 @@ export function update_movement(dt:number, world:World){
     
     for (let i = 0; i < movement.size; i++) {
         
-        if(!(movement.data.can_move[i])) continue;
+        if(!(movement.data.can_move[i])) {
+            console.error("cant move");
+        
+            continue
+        };
         
         const owner_id = movement.data.owner_id[i];
         
-        if(owner_id == null) continue;
+        if(owner_id == null) {
+            console.error("Owner not found")
+            continue;
+        };
 
         const active_type = movement.data.active_type[i];
-
         switch(active_type){
             case MOVEMENT_TYPE.DIRECTIONAL:{
+                console.log("Trying to move towards target");
                 process_directional_movement(owner_id, world, dt);
                 break;
             }
             case MOVEMENT_TYPE.REGULAR:{
+
+                console.log("Trying to move in a direction");
                 //process_regular_movement(owner_id, world, dt);
                 break;
             }

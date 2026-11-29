@@ -47,9 +47,16 @@ export function create_sprite(sprite_path:Sprite_Path) {
     return sprite;
 }    
 
-export function draw_sprite(vec:Viewport_VEC2D, width:number, height:number,sprite:HTMLImageElement) {
+export function draw_sprite(vec:Viewport_VEC2D, rotation:number, width:number, height:number,sprite:HTMLImageElement) {
     if(ctx == null) throw new Error("[render:draw_sprite]:Error: ctx is null");
-    ctx.drawImage(sprite, vec.x, vec.y, width, height);
+    ctx.save();
+
+    ctx.translate(vec.x, vec.y);
+    ctx.rotate(rotation);
+    
+    ctx.drawImage(sprite, -width / 2 , -height / 2, width, height);
+    
+    ctx.restore();
 }
 
 

@@ -32,15 +32,20 @@ function render_sprites(world:World){
             x: world.transform.data.x[t_index],
             y: world.transform.data.y[t_index]
         });
+
+        const rotation = world.transform.data.rotation[t_index];
         switch(sprite_type){
             case SPRITE_TYPE.SPRITE: {
                 const path = world.sprites.data.path[i];
                 const sprite = world.sprites.data.sprite[i];
 
+                const SPRITE_ROTATION_OFFSET = Math.PI / 2;
+
                 if(path == null) break;
                 
                 draw_sprite(
                     position,
+                    rotation + SPRITE_ROTATION_OFFSET,
                     world.sprites.data.width[i] * camera.zoom,
                     world.sprites.data.height[i] * camera.zoom,
                     sprite ?? create_sprite(path)
@@ -52,12 +57,12 @@ function render_sprites(world:World){
                 const color = world.sprites.data.color[i] ?? "white";
                 if(radius == null || radius <= 0) break;
 
-                console.log("Rendering circle");
+/*                 console.log("Rendering circle");
                 console.log("Circle:", {
                     radius,
                     color,
                     ...position
-                })
+                }) */
 
                 draw_circle(position,radius,color);
                 break;
@@ -66,7 +71,7 @@ function render_sprites(world:World){
     }
 }
 
-function render_player(world:World){
+/* function render_player(world:World){
     const player_id = world.player.eid;
     const index = world.transform.indexOf(player_id);
     if(index == -1){
@@ -78,12 +83,14 @@ function render_player(world:World){
         x: world.transform.data.x[index],
         y: world.transform.data.y[index]
     });
+    const rotation = world.transform.data.rotation[index];
     //console.log("player position:",player_x,player_y)
     
     draw_sprite(
         position,
+        rotation,
         world.player.sprite_width * camera.zoom ,
         world.player.sprite_height * camera.zoom,
         world.player.sprite
     );
-}
+} */

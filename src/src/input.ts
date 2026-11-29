@@ -1,5 +1,6 @@
 import { viewport_to_world, world_to_viewport } from "./camera.ts";
-import { attack_click_pointer, move_click_pointer, spawn_click_pointer } from "./click_pointer.ts";
+import { Attack_Move_Indicator_data, spawn_attack_indicator } from "./entities/attack_range.ts";
+import { attack_click_pointer, move_click_pointer, spawn_click_pointer } from "./entities/click_pointer.ts";
 import { App } from "./main.ts";
 import { canvas, Viewport_VEC2D, World_VEC2D } from "./render.ts";
 
@@ -33,6 +34,28 @@ export function init_input(app:App) {
         input.mouse.x = e.clientX;
         input.mouse.y = e.clientY;
     });
+        let toggle_attack_move = false;
+        let attack_move_indicator_id:number | null = null;
+    window.addEventListener("keydown", (e) => {
+
+
+        if (e.code === "KeyA") {
+            console.log("AttackMove");
+            toggle_attack_move = !toggle_attack_move;
+
+            if (app.world) {
+                if (toggle_attack_move == true) {
+                    attack_move_indicator_id = spawn_attack_indicator(Attack_Move_Indicator_data, app.world);
+                } else {
+                    console.log("Closing attack move");
+                    if (attack_move_indicator_id == null) return;
+                    const i = app.world.entities.indexOf(attack_move_indicator_id);
+                    if (i == -1) return;
+                    app.world.entities.data.active[i] = false;
+                }
+            }
+        }
+    })
 
     window.addEventListener("pointerdown", (e: PointerEvent) => {
         console.log(`X:${e.clientX}, Y:${e.clientY}`);
@@ -46,7 +69,7 @@ export function init_input(app:App) {
         if(e.button === 0){
             console.log("Left click");
             if(app.world){
-                console.log("Spawning click!");
+                console.log("Attack move!");
 
                 spawn_click_pointer({
                     ...attack_click_pointer,
@@ -58,13 +81,21 @@ export function init_input(app:App) {
         if (e.button === 2) {
             console.log("Right click");
             if(app.world){
-                console.log("Spawning click!");
+                console.log("Move click!");
                 const world_pos:World_VEC2D = viewport_to_world(viewport_pos)
 
-                spawn_click_pointer({
+                const click_id =  spawn_click_pointer({
                     ...move_click_pointer,
                     ...world_pos
                 }, app.world);
+
+                const player_id = app.world.player.eid;
+
+                const p_movement_index = app.world.movement.directional.indexOf(player_id);
+                if(p_movement_index == -1) return;
+
+                app.world.movement.directional.data.target_x[p_movement_index] = world_pos.x;
+                app.world.movement.directional.data.target_y[p_movement_index] = world_pos.y;
             }
         }
     });

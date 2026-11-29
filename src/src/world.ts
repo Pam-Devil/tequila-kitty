@@ -6,8 +6,9 @@ import { Directional_Movement, directional_movement_template, Movement, movement
 import { Sprite, sprite_template } from "./components/sprite.ts";
 import { Transform, transform_template } from "./components/transform.ts";
 import { App } from "./main.ts"
-import { create_player } from "./player.ts";
+import { create_player } from "./entities/player.ts";
 import { create_pool, Pool } from "./pool_factory.ts";
+import { Pin, pin_template } from "./components/pin.ts";
 
 export type World = {
     entities: Pool<Entity,"eid">,
@@ -21,6 +22,7 @@ export type World = {
     control:Pool<Control,"owner_id">,
     sprites:Pool<Sprite,"owner_id">,
     hitbox:Pool<Hitbox,"hitbox_id">,
+    pin: Pool<Pin,"owner_id">,
     collision_grid:any,
     player:any
 
@@ -44,6 +46,7 @@ export function init_world(config:any):World{
         control:create_pool<Control, "owner_id">(control_template.fields, control_template.id_field),
         sprites:create_pool(sprite_template.fields, sprite_template.id_field),
         hitbox:create_pool(hitbox_template.fields, hitbox_template.id_field),
+        pin:create_pool(pin_template.fields, pin_template.id_field),
         collision_grid: create_collision_grid(),
         player: null
     }

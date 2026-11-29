@@ -1,9 +1,9 @@
-import { world_to_viewport } from "./camera.ts";
-import { create_entity_template, ENTITY_TYPE } from "./components/entities.ts";
-import { add_lifetime } from "./components/lifetime.ts";
-import { add_sprite, SPRITE_TYPE } from "./components/sprite.ts";
-import { add_transform } from "./components/transform.ts";
-import { World } from "./world.ts";
+import { world_to_viewport } from "../camera.ts";
+import { create_entity_template, ENTITY_TYPE } from "../components/entities.ts";
+import { add_lifetime } from "../components/lifetime.ts";
+import { add_sprite, SPRITE_TYPE } from "../components/sprite.ts";
+import { add_transform } from "../components/transform.ts";
+import { World } from "../world.ts";
 
 type Click_Pointer = {
     type:ENTITY_TYPE,
@@ -22,7 +22,7 @@ export const attack_click_pointer:Click_Pointer = {
     y:0,
     sprite_type: SPRITE_TYPE.CIRCLE,
     sprite_color: "red",
-    lifetime: 2
+    lifetime: 0.2
 }
 
 export const move_click_pointer:Click_Pointer = {
@@ -32,7 +32,7 @@ export const move_click_pointer:Click_Pointer = {
     y:0,
     sprite_type: SPRITE_TYPE.CIRCLE,
     sprite_color: "blue",
-    lifetime: 2
+    lifetime: 0.2
 }
 
 export function spawn_click_pointer(click_pointer_data:Click_Pointer, world:World){
@@ -68,4 +68,5 @@ export function spawn_click_pointer(click_pointer_data:Click_Pointer, world:Worl
      * Mas e quanto a coisas tão simples que elas nao tem nenhum controle sobre elas como esse clicker?
      * Onde estará o timer de vida dele?
      * **/
+    return entity_id;
 }

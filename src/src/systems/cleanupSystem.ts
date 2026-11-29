@@ -16,6 +16,7 @@ function remove_entity(entity_id:number, world:World){
     world.lifetime.remove(entity_id);
     world.control.remove(entity_id);
     world.sprites.remove(entity_id);
+    world.pin.remove(entity_id);
 
     world.entities.remove(entity_id);
 }

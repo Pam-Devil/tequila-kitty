@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./style/style.css">
+    <title>Debug</title>
+</head>
+<body app-state="main_menu">
+    <debugger>
+        <h1>Testing new core</h1>
+        <h2>FPS: <span id="i_debug">60</span></h2>
+        <h2>Average FPS: <span id="i_debug_average">60</span></h2>
+        <h2>1%: <span id="i_debug_percent_low">0</span></h2>
+    </debugger>
+    <main>
+        <main-menu>
+            <button id="play-button">Start Game</button>
+        </main-menu>
+        <game-area></game-area>
+    </main>
+    <script type="module" src="./src/dist/main.js"></script>
+</body>
+</html>

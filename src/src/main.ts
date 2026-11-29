@@ -2,6 +2,11 @@ import { init_input, InputSystem } from "./input.ts";
 import { init_main_menu } from "./main_menu.ts";
 import { init_canvas } from "./render.ts";
 import { render_game } from "./renderSystem.ts";
+import { update_cleanup } from "./systems/cleanupSystem.ts";
+import { update_debug, update_render_debugger } from "./systems/debugSystem.ts";
+import { update_lifetime } from "./systems/lifetimeSystem.ts";
+import { update_movement } from "./systems/movementSystem.ts";
+import { update_pin } from "./systems/pinSystem.ts";
 import { init_world, World } from "./world.ts";
 
 export enum APP_STATES {
@@ -64,6 +69,19 @@ const app_states: Record<APP_STATES, AppStateHandler> = {
         },
         update(app:App, dt:number){
             //console.log("Game is running");
+            if(app.world == null) throw new Error("[main:update]: World is null");
+    
+            update_lifetime(dt, app.world);
+    
+            update_movement(dt, app.world);
+
+            update_pin(dt, app.world);
+
+            update_cleanup(app.world);
+
+            update_debug(dt);
+            update_render_debugger(dt);
+            
             render_game(dt,app.world!);
             return;
         }

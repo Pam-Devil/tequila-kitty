@@ -17,6 +17,8 @@ export type Movement = {
 export type Directional_Movement = {
         owner_id:number | null,
         target_id:number | null,
+        target_x:number,
+        target_y:number,
         velocity: number,
         turn_speed:number
 }
@@ -39,6 +41,8 @@ function create_directional_movement_template():Directional_Movement{
     return {
         owner_id:null,
         target_id:null,
+        target_x:0,
+        target_y:0,
         velocity:0,
         turn_speed:10,
     }
@@ -65,6 +69,15 @@ export function add_movement(owner_id:number, world:World, entity_data:any){
         ...create_movement_template(),
         owner_id,
     })
+}
+
+export function change_movement(owner_id:number, world:World, movement:MOVEMENT_TYPE){
+    const movement_id =  world.movement.nature.indexOf(owner_id);
+    if(movement_id == -1) return;
+
+    if(world.movement.nature.data.active_type[movement_id] == movement) return;
+
+    world.movement.nature.data.active_type[movement_id] = movement;
 }
 
 export function add_directional_movement(owner_id:number, world:World, entity_data:any){
